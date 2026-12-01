@@ -1,5 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <!-- A runnable host runs on one framework, and Aspire (CleanArchitecture.AppHost) cannot start a multi-targeted
+       project: clear the multi-targeting inherited from Directory.Build.props. The class libraries keep both. -->
+  <PropertyGroup>
+    <TargetFrameworks></TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\Arcanic.Mediator.Command\Arcanic.Mediator.Command.csproj" />
     <ProjectReference Include="..\..\..\src\Arcanic.Mediator.Event\Arcanic.Mediator.Event.csproj" />

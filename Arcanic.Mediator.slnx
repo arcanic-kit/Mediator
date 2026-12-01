@@ -26,6 +26,7 @@
     <File Path="samples/Directory.Build.props" />
   </Folder>
   <Folder Name="/samples/CleanArchitecture/">
+    <Project Path="samples/CleanArchitecture/CleanArchitecture.AppHost/CleanArchitecture.AppHost.csproj" />
     <Project Path="samples/CleanArchitecture/CleanArchitecture.Application/CleanArchitecture.Application.csproj" />
     <Project Path="samples/CleanArchitecture/CleanArchitecture.Domain/CleanArchitecture.Domain.csproj" />
     <Project Path="samples/CleanArchitecture/CleanArchitecture.Infrastructure/CleanArchitecture.Infrastructure.csproj" />
@@ -35,6 +36,7 @@
     <File Path="src/Directory.Build.props" />
     <Project Path="src/Arcanic.Mediator.Abstractions/Arcanic.Mediator.Abstractions.csproj" />
     <Project Path="src/Arcanic.Mediator/Arcanic.Mediator.csproj" />
+    <Project Path="src/Arcanic.Mediator.OpenTelemetry/Arcanic.Mediator.OpenTelemetry.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
   <Folder Name="/src/Modules/Event/">

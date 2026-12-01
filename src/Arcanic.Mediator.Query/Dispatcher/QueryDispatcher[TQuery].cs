@@ -3,6 +3,7 @@ using Arcanic.Mediator.Query.Abstractions;
 using Arcanic.Mediator.Query.Abstractions.Handler;
 using Arcanic.Mediator.Query.Abstractions.Pipeline;
 using Arcanic.Mediator.Request.Abstractions.Pipeline;
+using Arcanic.Mediator.Diagnostics;
 using Arcanic.Mediator.Pipeline;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -45,13 +46,29 @@ public class QueryDispatcher<TQuery, TResponse> : QueryDispatcherBase
         CancellationToken cancellationToken)
     {
         // Defines the core handler delegate that invokes the query handler.
-        Task<TResponse> Handler(CancellationToken t = default) => serviceProvider.GetRequiredService<IQueryHandler<TQuery, TResponse>>()
-            .HandleAsync((TQuery) query, t == default ? cancellationToken : t);
+        Task<TResponse> Handler(CancellationToken t = default)
+        {
+            var handler = serviceProvider.GetRequiredService<IQueryHandler<TQuery, TResponse>>();
+            var token = t == default ? cancellationToken : t;
 
-        return PipelineRunner.RunAsync((TQuery) query, Handler, cancellationToken,
-            serviceProvider.GetServices<IQueryPipelineBehavior<TQuery, TResponse>>(),
-            serviceProvider.GetServices<IRequestPipelineBehavior<TQuery, TResponse>>(),
-            serviceProvider.GetServices<IPipelineBehavior<TQuery, TResponse>>());
+            return MediatorTelemetry.IsTracingEnabled
+                ? TraceHandlerAsync(handler, (TQuery) query, token)
+                : handler.HandleAsync((TQuery) query, token);
+        }
+
+        return PipelineRunner.RunAsync((TQuery) query, MessageKind.Query, Handler, serviceProvider, cancellationToken,
+            static sp => sp.GetServices<IQueryPipelineBehavior<TQuery, TResponse>>(),
+            static sp => sp.GetServices<IRequestPipelineBehavior<TQuery, TResponse>>(),
+            static sp => sp.GetServices<IPipelineBehavior<TQuery, TResponse>>());
     }
+
+    /// <summary>
+    /// Runs <paramref name="handler"/> inside a <c>Handle {Name}</c> span. A separate method so its closure is only
+    /// allocated when tracing.
+    /// </summary>
+    private static Task<TResponse> TraceHandlerAsync(IQueryHandler<TQuery, TResponse> handler, TQuery query,
+        CancellationToken cancellationToken) =>
+        MediatorTelemetry.TraceStepAsync<TQuery, TResponse>(PipelineStep.Handler, handler.GetType(),
+            () => handler.HandleAsync(query, cancellationToken));
 
 }

@@ -26,7 +26,9 @@ public static class ApplicationExtensions
         .AddEventPipelineBehavior(typeof(ExampleEventPipelineBehavior<,>))
         .AddCommands(Assembly.GetExecutingAssembly())
         .AddQueries(Assembly.GetExecutingAssembly())
-        .AddEvents(Assembly.GetExecutingAssembly());
+        .AddEvents(Assembly.GetExecutingAssembly())
+        // Spans and metrics for every command, query and event, exported by the host's OpenTelemetry setup (Program.cs).
+        .AddTelemetry();
 
         return builder;
     }

@@ -10,13 +10,16 @@ namespace Arcanic.Mediator;
 /// <summary>
 /// Default implementation of the Arcanic mediator builder for configuring mediator services.
 /// </summary>
-public class DefaultArcanicMediatorBuilder: IArcanicMediatorBuilder
+public class DefaultArcanicMediatorBuilder: IArcanicMediatorBuilder, IServiceCollectionAccessor
 {
     /// <summary>
     /// Lazy singleton accessor for the DependencyRegistry instance.
     /// </summary>
     public IServiceRegistrar ServiceRegistrar { get; }
-    
+
+    /// <inheritdoc />
+    public IServiceCollection Services { get; }
+
     /// <summary>
     /// Initializes a new instance of the DefaultArcanicMediatorBuilder class.
     /// </summary>
@@ -24,6 +27,7 @@ public class DefaultArcanicMediatorBuilder: IArcanicMediatorBuilder
     /// <param name="configuration">The configuration settings for the mediator service.</param>
     public DefaultArcanicMediatorBuilder(IServiceCollection services, ArcanicMediatorConfiguration configuration)
     {
+        Services = services;
         ServiceRegistrar = new ServiceRegistrar(configuration, services);
     }
 

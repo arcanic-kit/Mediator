@@ -14,8 +14,15 @@
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
+  <!-- AddTelemetry() integration tests run against the real OpenTelemetry SDK with in-memory exporters -->
+  <ItemGroup>
+    <PackageReference Include="OpenTelemetry.Exporter.InMemory" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\Arcanic.Mediator\Arcanic.Mediator.csproj" />
+    <ProjectReference Include="..\..\src\Arcanic.Mediator.OpenTelemetry\Arcanic.Mediator.OpenTelemetry.csproj" />
     <ProjectReference Include="..\..\src\Arcanic.Mediator.Command\Arcanic.Mediator.Command.csproj" />
     <ProjectReference Include="..\..\src\Arcanic.Mediator.Command.Abstractions\Arcanic.Mediator.Command.Abstractions.csproj" />
   </ItemGroup>

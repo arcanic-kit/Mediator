@@ -3,6 +3,7 @@ using Arcanic.Mediator.Abstractions.Pipeline;
 using Arcanic.Mediator.Event.Abstractions;
 using Arcanic.Mediator.Event.Abstractions.Handler;
 using Arcanic.Mediator.Event.Abstractions.Pipeline;
+using Arcanic.Mediator.Diagnostics;
 using Arcanic.Mediator.Pipeline;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -51,14 +52,26 @@ public class EventDispatcher<TEvent> : EventDispatcherBase
 
             foreach (var handler in serviceProvider.GetServices<IEventHandler<TEvent>>())
             {
-                await handler.HandleAsync((TEvent) @event, token).ConfigureAwait(false);
+                await (MediatorTelemetry.IsTracingEnabled
+                    ? HandleWithSpanAsync(handler, (TEvent) @event, token)
+                    : handler.HandleAsync((TEvent) @event, token)).ConfigureAwait(false);
             }
 
             return Unit.Value;
         }
 
-        return await PipelineRunner.RunAsync((TEvent) @event, Handler, cancellationToken,
-            serviceProvider.GetServices<IEventPipelineBehavior<TEvent, Unit>>(),
-            serviceProvider.GetServices<IPipelineBehavior<TEvent, Unit>>()).ConfigureAwait(false);
+        return await PipelineRunner.RunAsync((TEvent) @event, MessageKind.Event, Handler, serviceProvider, cancellationToken,
+            static sp => sp.GetServices<IEventPipelineBehavior<TEvent, Unit>>(),
+            static sp => sp.GetServices<IPipelineBehavior<TEvent, Unit>>()).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Runs one handler inside its own <c>Handle {Name}</c> span, so a slow or failing handler stands out under the
+    /// publish span. A separate method so its closure is only allocated when tracing, and the handler loop's state
+    /// machine stays as small as without telemetry.
+    /// </summary>
+    private static Task HandleWithSpanAsync(IEventHandler<TEvent> handler, TEvent @event,
+        CancellationToken cancellationToken) =>
+        MediatorTelemetry.TraceStepAsync<TEvent>(PipelineStep.Handler, handler.GetType(),
+            () => handler.HandleAsync(@event, cancellationToken));
 }

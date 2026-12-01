@@ -23,6 +23,7 @@
 		<InternalsVisibleTo Include="Arcanic.Mediator.Command" />
 		<InternalsVisibleTo Include="Arcanic.Mediator.Query" />
 		<InternalsVisibleTo Include="Arcanic.Mediator.Event" />
+		<InternalsVisibleTo Include="Arcanic.Mediator.OpenTelemetry" />
 	</ItemGroup>
 	
 </Project>

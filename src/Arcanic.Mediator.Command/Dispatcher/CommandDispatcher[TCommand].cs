@@ -8,6 +8,7 @@ using Arcanic.Mediator.Command.Abstractions;
 using Arcanic.Mediator.Command.Abstractions.Handler;
 using Arcanic.Mediator.Command.Abstractions.Pipeline;
 using Arcanic.Mediator.Request.Abstractions.Pipeline;
+using Arcanic.Mediator.Diagnostics;
 using Arcanic.Mediator.Pipeline;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -51,15 +52,34 @@ public class CommandDispatcher<TCommand> : CommandDispatcherBase
         // Defines the core handler delegate that invokes the command handler.
         async Task<Unit> Handler(CancellationToken t = default)
         {
-            await serviceProvider.GetRequiredService<ICommandHandler<TCommand>>()
-                .HandleAsync((TCommand) command, t == default ? cancellationToken : t).ConfigureAwait(false);
+            // No locals here: they would become fields of this async state machine on every dispatch.
+            await InvokeHandlerAsync(serviceProvider.GetRequiredService<ICommandHandler<TCommand>>(), (TCommand) command,
+                t == default ? cancellationToken : t).ConfigureAwait(false);
 
             return Unit.Value;
         }
-        
-        return PipelineRunner.RunAsync((TCommand) command, Handler, cancellationToken,
-            serviceProvider.GetServices<ICommandPipelineBehavior<TCommand, Unit>>(),
-            serviceProvider.GetServices<IRequestPipelineBehavior<TCommand, Unit>>(),
-            serviceProvider.GetServices<IPipelineBehavior<TCommand, Unit>>());
+
+        return PipelineRunner.RunAsync((TCommand) command, MessageKind.Command, Handler, serviceProvider, cancellationToken,
+            static sp => sp.GetServices<ICommandPipelineBehavior<TCommand, Unit>>(),
+            static sp => sp.GetServices<IRequestPipelineBehavior<TCommand, Unit>>(),
+            static sp => sp.GetServices<IPipelineBehavior<TCommand, Unit>>());
     }
+
+    /// <summary>
+    /// Runs <paramref name="handler"/>, inside a <c>Handle {Name}</c> span when tracing.
+    /// </summary>
+    private static Task InvokeHandlerAsync(ICommandHandler<TCommand> handler, TCommand command,
+        CancellationToken cancellationToken) =>
+        MediatorTelemetry.IsTracingEnabled
+            ? TraceHandlerAsync(handler, command, cancellationToken)
+            : handler.HandleAsync(command, cancellationToken);
+
+    /// <summary>
+    /// Runs <paramref name="handler"/> inside a <c>Handle {Name}</c> span. A separate method so its closure is only
+    /// allocated when tracing.
+    /// </summary>
+    private static Task TraceHandlerAsync(ICommandHandler<TCommand> handler, TCommand command,
+        CancellationToken cancellationToken) =>
+        MediatorTelemetry.TraceStepAsync<TCommand>(PipelineStep.Handler, handler.GetType(),
+            () => handler.HandleAsync(command, cancellationToken));
 }
