@@ -9,7 +9,7 @@ namespace Arcanic.Mediator.DependencyInjection;
 /// This class facilitates the registration of service types with their corresponding implementation types
 /// using the lifetimes from the mediator configuration.
 /// </summary>
-public class ServiceRegistrar : IServiceRegistrar
+public class ServiceRegistrar : IServiceRegistrar, IServiceCollectionAccessor
 {
     /// <summary>
     /// The configuration settings for the Arcanic Mediator service, including service lifetime options.
@@ -43,10 +43,7 @@ public class ServiceRegistrar : IServiceRegistrar
     /// <inheritdoc />
     public ArcanicMediatorConfiguration Configuration => _configuration;
 
-    /// <summary>
-    /// Gets the service collection this registrar registers into. Add-on packages use it to register services
-    /// outside the mediator's own handler conventions, for example telemetry configuration.
-    /// </summary>
+    /// <inheritdoc />
     public IServiceCollection Services => _services;
 
     /// <summary>

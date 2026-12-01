@@ -60,10 +60,10 @@ public class CommandDispatcher<TCommand, TResponse> : CommandDispatcherBase
                 : handler.HandleAsync((TCommand) command, token);
         }
 
-        return PipelineRunner.RunAsync((TCommand) command, MessageKind.Command, Handler, cancellationToken,
-            serviceProvider.GetServices<ICommandPipelineBehavior<TCommand, TResponse>>(),
-            serviceProvider.GetServices<IRequestPipelineBehavior<TCommand, TResponse>>(),
-            serviceProvider.GetServices<IPipelineBehavior<TCommand, TResponse>>());
+        return PipelineRunner.RunAsync((TCommand) command, MessageKind.Command, Handler, serviceProvider, cancellationToken,
+            static sp => sp.GetServices<ICommandPipelineBehavior<TCommand, TResponse>>(),
+            static sp => sp.GetServices<IRequestPipelineBehavior<TCommand, TResponse>>(),
+            static sp => sp.GetServices<IPipelineBehavior<TCommand, TResponse>>());
     }
 
     /// <summary>

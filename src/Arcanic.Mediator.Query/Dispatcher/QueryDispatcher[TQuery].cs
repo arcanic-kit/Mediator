@@ -56,10 +56,10 @@ public class QueryDispatcher<TQuery, TResponse> : QueryDispatcherBase
                 : handler.HandleAsync((TQuery) query, token);
         }
 
-        return PipelineRunner.RunAsync((TQuery) query, MessageKind.Query, Handler, cancellationToken,
-            serviceProvider.GetServices<IQueryPipelineBehavior<TQuery, TResponse>>(),
-            serviceProvider.GetServices<IRequestPipelineBehavior<TQuery, TResponse>>(),
-            serviceProvider.GetServices<IPipelineBehavior<TQuery, TResponse>>());
+        return PipelineRunner.RunAsync((TQuery) query, MessageKind.Query, Handler, serviceProvider, cancellationToken,
+            static sp => sp.GetServices<IQueryPipelineBehavior<TQuery, TResponse>>(),
+            static sp => sp.GetServices<IRequestPipelineBehavior<TQuery, TResponse>>(),
+            static sp => sp.GetServices<IPipelineBehavior<TQuery, TResponse>>());
     }
 
     /// <summary>

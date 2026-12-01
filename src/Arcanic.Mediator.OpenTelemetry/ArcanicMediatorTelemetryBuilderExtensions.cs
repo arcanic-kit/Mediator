@@ -32,8 +32,8 @@ public static class ArcanicMediatorTelemetryBuilderExtensions
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="builder"/> is <c>null</c>.</exception>
     /// <exception cref="InvalidOperationException">
-    /// Thrown when the builder uses a custom <see cref="Abstractions.DependencyInjection.IServiceRegistrar"/> that
-    /// does not expose its service collection.
+    /// Thrown when neither the builder nor its service registrar implements <see cref="IServiceCollectionAccessor"/>,
+    /// as with a custom registrar that does not expose its service collection.
     /// </exception>
     public static IArcanicMediatorBuilder AddTelemetry(this IArcanicMediatorBuilder builder,
         Action<ArcanicMediatorTelemetryOptions>? configure = null)
@@ -43,23 +43,24 @@ public static class ArcanicMediatorTelemetryBuilderExtensions
         var options = new ArcanicMediatorTelemetryOptions();
         configure?.Invoke(options);
 
-        if (builder.ServiceRegistrar is not ServiceRegistrar registrar)
-        {
-            throw new InvalidOperationException(
-                $"{nameof(AddTelemetry)} requires the default {nameof(ServiceRegistrar)}. With a custom registrar, " +
-                $"subscribe to the mediator sources directly: AddSource(\"{ArcanicMediatorDiagnostics.ActivitySourceName}\") " +
-                $"and AddMeter(\"{ArcanicMediatorDiagnostics.MeterName}\").");
-        }
+        var services = (builder as IServiceCollectionAccessor ?? builder.ServiceRegistrar as IServiceCollectionAccessor)?.Services
+            ?? throw new InvalidOperationException(
+                $"{nameof(AddTelemetry)} needs the builder or its service registrar to implement " +
+                $"{nameof(IServiceCollectionAccessor)}. Otherwise, subscribe to the mediator sources directly: " +
+                $"AddSource(\"{ArcanicMediatorDiagnostics.ActivitySourceName}\") and " +
+                $"AddMeter(\"{ArcanicMediatorDiagnostics.MeterName}\").");
+
+        MediatorTelemetry.RecordExceptionMessages = options.RecordExceptionMessages;
 
         if (options.EnableTracing)
         {
-            registrar.Services.ConfigureOpenTelemetryTracerProvider(tracing =>
+            services.ConfigureOpenTelemetryTracerProvider(tracing =>
                 tracing.AddSource(ArcanicMediatorDiagnostics.ActivitySourceName));
         }
 
         if (options.EnableMetrics)
         {
-            registrar.Services.ConfigureOpenTelemetryMeterProvider(metrics =>
+            services.ConfigureOpenTelemetryMeterProvider(metrics =>
                 metrics.AddMeter(ArcanicMediatorDiagnostics.MeterName));
         }
 

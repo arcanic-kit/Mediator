@@ -60,9 +60,9 @@ public class EventDispatcher<TEvent> : EventDispatcherBase
             return Unit.Value;
         }
 
-        return await PipelineRunner.RunAsync((TEvent) @event, MessageKind.Event, Handler, cancellationToken,
-            serviceProvider.GetServices<IEventPipelineBehavior<TEvent, Unit>>(),
-            serviceProvider.GetServices<IPipelineBehavior<TEvent, Unit>>()).ConfigureAwait(false);
+        return await PipelineRunner.RunAsync((TEvent) @event, MessageKind.Event, Handler, serviceProvider, cancellationToken,
+            static sp => sp.GetServices<IEventPipelineBehavior<TEvent, Unit>>(),
+            static sp => sp.GetServices<IPipelineBehavior<TEvent, Unit>>()).ConfigureAwait(false);
     }
 
     /// <summary>

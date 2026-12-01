@@ -13,6 +13,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Arcanic.Mediator.Command.Tests;
 
+// Asserts on exception messages, which a process-wide setting can turn off: see TelemetryCollection.
+[Collection(TelemetryCollection.Name)]
 public class TracingTests
 {
     [Fact]
@@ -107,23 +109,48 @@ public class TracingTests
     }
 
     [Fact]
-    public async Task SendAsync_WhenHandlerThrows_MarksHandlerAndSendSpansAsError()
+    public async Task SendAsync_WhenHandlerThrows_AttachesExceptionOnceAndMarksEverySpanAsError()
     {
-        var mediator = BuildMediator();
+        var mediator = BuildMediator(mediator => mediator
+            .AddPipelineBehavior(typeof(ExamplePipelineBehavior<,>)));
         using var telemetry = new TelemetryCollector();
 
         var act = () => mediator.SendAsync(new ErrorCommand { ErrorMessage = "boom" });
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("boom");
+
+        // The span where the exception was thrown carries it, stack trace included.
         var handler = telemetry.Span("Handle ErrorCommandHandler");
         handler.Status.Should().Be(ActivityStatusCode.Error);
+        handler.StatusDescription.Should().Be("boom");
         handler.Events.Should().ContainSingle(e => e.Name == "exception");
 
-        var send = telemetry.Span("Send ErrorCommand");
+        // The spans it bubbled through are marked failed, without another copy of the exception.
+        foreach (var name in new[] { "Behavior ExamplePipelineBehavior", "Send ErrorCommand" })
+        {
+            var span = telemetry.Span(name);
+            span.Status.Should().Be(ActivityStatusCode.Error, name);
+            span.StatusDescription.Should().Be("boom", name);
+            span.GetTagItem("error.type").Should().Be(typeof(InvalidOperationException).FullName, name);
+            span.Events.Should().NotContain(e => e.Name == "exception", name);
+        }
+    }
+
+    [Fact]
+    public async Task SendAsync_WhenBehaviorCannotBeConstructed_RecordsFailureOnSendSpanAndDuration()
+    {
+        var mediator = BuildMediator(mediator => mediator
+            .AddCommandPipelineBehavior(typeof(UnresolvableCommandPipelineBehavior<,>)));
+        using var telemetry = new TelemetryCollector();
+
+        var act = () => mediator.SendAsync(new SimpleCommand { Value = 1 });
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        var send = telemetry.Span("Send SimpleCommand");
         send.Status.Should().Be(ActivityStatusCode.Error);
-        send.StatusDescription.Should().Be("boom");
-        send.GetTagItem("error.type").Should().Be(typeof(InvalidOperationException).FullName);
         send.Events.Should().ContainSingle(e => e.Name == "exception");
+        telemetry.Measurements.Should().ContainSingle()
+            .Which.Tags["error.type"].Should().Be(typeof(InvalidOperationException).FullName);
     }
 
     [Fact]

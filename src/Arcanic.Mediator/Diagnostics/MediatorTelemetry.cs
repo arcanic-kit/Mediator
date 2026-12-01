@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
+using System.Runtime.CompilerServices;
 
 namespace Arcanic.Mediator.Diagnostics;
 
@@ -38,6 +39,24 @@ internal static class MediatorTelemetry
         });
 
     private static readonly ConcurrentDictionary<(PipelineStep Step, Type Type), string> StepSpanNames = new();
+
+    /// <summary>
+    /// Exceptions already attached to a span. An exception bubbles through every span around the step that threw it;
+    /// attaching it (with its stack trace) only to the first keeps traces small. Weak keys, so nothing is retained.
+    /// </summary>
+    private static readonly ConditionalWeakTable<Exception, object?> RecordedExceptions = new();
+
+    private static volatile bool _recordExceptionMessages = true;
+
+    /// <summary>
+    /// Whether span statuses and exception events include <see cref="Exception.Message"/>, which may contain user
+    /// input. Process-wide, like the activity source itself; set through <c>AddTelemetry</c>.
+    /// </summary>
+    internal static bool RecordExceptionMessages
+    {
+        get => _recordExceptionMessages;
+        set => _recordExceptionMessages = value;
+    }
 
     /// <summary>
     /// <c>true</c> when a trace or metric listener is subscribed, so a dispatch must be instrumented.
@@ -117,12 +136,13 @@ internal static class MediatorTelemetry
     private static Activity? StartStep<TMessage>(PipelineStep stepKind, Type componentType)
     {
         var name = StepSpanNames.GetOrAdd((stepKind, componentType),
-            static key => GetStepVerb(key.Step) + " " + GetDisplayName(key.Type));
+            static key => GetStepVerb(key.Step) + " " + TypeNames.GetDisplayName(key.Type));
         var activity = ActivitySource.StartActivity(name, ActivityKind.Internal);
 
         if (activity is { IsAllDataRequested: true })
         {
-            activity.SetTag(stepKind == PipelineStep.Behavior ? BehaviorTypeTag : HandlerTypeTag, GetTypeName(componentType));
+            activity.SetTag(stepKind == PipelineStep.Behavior ? BehaviorTypeTag : HandlerTypeTag,
+                TypeNames.GetFullName(componentType));
             activity.SetTag(MessageTypeTag, MessageTypeInfo<TMessage>.FullName);
         }
 
@@ -137,23 +157,10 @@ internal static class MediatorTelemetry
         _ => "Handle"
     };
 
-    /// <summary>The type name without generic arity: <c>LoggingBehavior`2</c> becomes <c>LoggingBehavior</c>.</summary>
-    private static string GetDisplayName(Type type)
-    {
-        var tick = type.Name.IndexOf('`');
-
-        return tick >= 0 ? type.Name[..tick] : type.Name;
-    }
-
     /// <summary>
-    /// The full type name; for a closed generic, that of its definition (<c>Namespace.LoggingBehavior`2</c>), since
-    /// the closed name embeds the assembly-qualified type arguments.
-    /// </summary>
-    private static string GetTypeName(Type type) =>
-        (type.IsGenericType ? type.GetGenericTypeDefinition() : type).FullName ?? type.Name;
-
-    /// <summary>
-    /// Marks <paramref name="activity"/> as failed and attaches the exception as a span event.
+    /// Marks <paramref name="activity"/> as failed with an <c>error.type</c> tag, and attaches the exception as a span
+    /// event the first time it is seen: the span where it was thrown gets the details, the spans it bubbles through
+    /// only get the status. Without <see cref="RecordExceptionMessages"/>, the message is left out of both.
     /// </summary>
     internal static void RecordException(Activity? activity, Exception exception)
     {
@@ -162,12 +169,33 @@ internal static class MediatorTelemetry
             return;
         }
 
-        activity.SetStatus(ActivityStatusCode.Error, exception.Message);
+        var recordMessages = RecordExceptionMessages;
+        activity.SetStatus(ActivityStatusCode.Error, recordMessages ? exception.Message : null);
 
-        if (activity.IsAllDataRequested)
+        if (!activity.IsAllDataRequested)
         {
-            activity.SetTag(ErrorTypeTag, exception.GetType().FullName);
+            return;
+        }
+
+        activity.SetTag(ErrorTypeTag, exception.GetType().FullName);
+
+        if (!RecordedExceptions.TryAdd(exception, null))
+        {
+            return;
+        }
+
+        if (recordMessages)
+        {
             activity.AddException(exception);
+        }
+        else
+        {
+            // The standard exception event without exception.message. StackTrace, unlike ToString(), has no message.
+            activity.AddEvent(new ActivityEvent("exception", tags: new ActivityTagsCollection
+            {
+                { "exception.type", exception.GetType().FullName },
+                { "exception.stacktrace", exception.StackTrace }
+            }));
         }
     }
 

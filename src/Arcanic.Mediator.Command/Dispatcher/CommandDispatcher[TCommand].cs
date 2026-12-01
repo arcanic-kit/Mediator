@@ -59,10 +59,10 @@ public class CommandDispatcher<TCommand> : CommandDispatcherBase
             return Unit.Value;
         }
 
-        return PipelineRunner.RunAsync((TCommand) command, MessageKind.Command, Handler, cancellationToken,
-            serviceProvider.GetServices<ICommandPipelineBehavior<TCommand, Unit>>(),
-            serviceProvider.GetServices<IRequestPipelineBehavior<TCommand, Unit>>(),
-            serviceProvider.GetServices<IPipelineBehavior<TCommand, Unit>>());
+        return PipelineRunner.RunAsync((TCommand) command, MessageKind.Command, Handler, serviceProvider, cancellationToken,
+            static sp => sp.GetServices<ICommandPipelineBehavior<TCommand, Unit>>(),
+            static sp => sp.GetServices<IRequestPipelineBehavior<TCommand, Unit>>(),
+            static sp => sp.GetServices<IPipelineBehavior<TCommand, Unit>>());
     }
 
     /// <summary>

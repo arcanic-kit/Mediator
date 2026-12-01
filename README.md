@@ -235,11 +235,13 @@ POST /products
 | `PreHandle {PreHandler}` / `PostHandle {PostHandler}` | `arcanic.mediator.handler.type`, `arcanic.mediator.message.type` |
 | `Handle {Handler}` — one per handler for events | `arcanic.mediator.handler.type`, `arcanic.mediator.message.type` |
 
-Behaviors nest in the order they run, so you see exactly where the time goes. When something throws, the failing step and every span the exception passes through get an `Error` status, an `error.type` attribute and the exception.
+Behaviors nest in the order they run, so you see exactly where the time goes. When something throws, the step that threw gets the exception (type, message and stack trace) as a span event, and every span it passes through gets an `Error` status and an `error.type` attribute, so the trace carries the stack trace only once.
 
 📊 The metric `arcanic.mediator.dispatch.duration` (histogram, seconds) records every dispatch, with `arcanic.mediator.message.kind`, `arcanic.mediator.message.type` and, on failure, `error.type`. Its count is the number of dispatches.
 
 > 💡 `AddTelemetry(o => o.EnableMetrics = false)` keeps tracing only (or `EnableTracing = false` for metrics only). Not using `Arcanic.Mediator.OpenTelemetry`? Subscribe directly with `AddSource("Arcanic.Mediator")` and `AddMeter("Arcanic.Mediator")`.
+>
+> 🔒 Exception messages often contain user input. `AddTelemetry(o => o.RecordExceptionMessages = false)` keeps them out of your telemetry backend; failed spans still get the status, `error.type`, the exception type and the stack trace.
 >
 > ⚡ With no listener attached, dispatching costs exactly what it did before: no span, no allocation.
 

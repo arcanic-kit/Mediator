@@ -39,11 +39,14 @@ public class TracingTests
         var act = () => mediator.SendAsync(new ErrorQuery { ErrorMessage = "boom" });
 
         await act.Should().ThrowAsync<InvalidOperationException>();
-        telemetry.Span("Handle ErrorQueryHandler").Status.Should().Be(ActivityStatusCode.Error);
+        var handler = telemetry.Span("Handle ErrorQueryHandler");
+        handler.Status.Should().Be(ActivityStatusCode.Error);
+        handler.Events.Should().ContainSingle(e => e.Name == "exception");
+
         var span = telemetry.Span("Send ErrorQuery");
         span.Status.Should().Be(ActivityStatusCode.Error);
         span.GetTagItem("error.type").Should().Be(typeof(InvalidOperationException).FullName);
-        span.Events.Should().ContainSingle(e => e.Name == "exception");
+        span.Events.Should().NotContain(e => e.Name == "exception");
     }
 
     [Fact]

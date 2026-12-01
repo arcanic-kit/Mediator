@@ -3,7 +3,7 @@
 	<PropertyGroup>
 		<!-- Package Information -->
 		<PackageId>Arcanic.Mediator.OpenTelemetry</PackageId>
-		<Description>OpenTelemetry integration for Arcanic.Mediator: call AddTelemetry() on the mediator builder to export a span for every command, query and event (plus one per event handler) and a dispatch duration metric.</Description>
+		<Description>OpenTelemetry integration for Arcanic.Mediator: call AddTelemetry() on the mediator builder to export a span for every command, query and event, with a child span for each pipeline behavior, pre-handler, handler and post-handler, and a dispatch duration metric.</Description>
 		<PackageTags>mediator;cqrs;opentelemetry;tracing;metrics;observability;dotnet</PackageTags>
 	</PropertyGroup>
 
