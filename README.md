@@ -23,6 +23,7 @@
 - 🪝 **Pre & post handlers** — validation, logging, caching around any handler
 - 📣 **Fan-out events** — every handler runs, in registration order
 - ⚡ **Fast** — dispatchers are cached per message type
+- 🔭 **OpenTelemetry** — a span and a duration metric for every command, query and event, with one call
 - 🧪 **Easy to test** — mock `SendAsync` and `PublishAsync` directly
 
 ## 📦 Installation
@@ -188,6 +189,60 @@ builder.Services.AddArcanicMediator(config =>
 
 > ⚠️ Handlers that use scoped services (like a `DbContext`) should be `Scoped` or `Transient`. A `Singleton` mediator with `Scoped` handlers is rejected at startup.
 
+## 🔭 OpenTelemetry
+
+Trace every command, query and event, and measure how long they take:
+
+```bash
+dotnet add package Arcanic.Mediator.OpenTelemetry
+```
+
+```csharp
+builder.Services.AddArcanicMediator()
+    .AddCommands(Assembly.GetExecutingAssembly())
+    .AddEvents(Assembly.GetExecutingAssembly())
+    .AddTelemetry(); // 🔭 that's all the mediator needs
+```
+
+`AddTelemetry()` plugs the mediator into your app's OpenTelemetry setup. Your app still chooses where telemetry goes, as it already does for ASP.NET Core:
+
+```csharp
+builder.Services.AddOpenTelemetry()
+    .WithTracing(tracing => tracing.AddAspNetCoreInstrumentation())
+    .WithMetrics(metrics => metrics.AddAspNetCoreInstrumentation())
+    .UseOtlpExporter(); // Aspire dashboard, Jaeger, Grafana, ...
+```
+
+A request then reads as one trace:
+
+```
+POST /products
+└─ Send CreateProductCommand
+   └─ Behavior LoggingBehavior
+      ├─ PreHandle ValidateCreateProduct
+      ├─ Handle CreateProductCommandHandler
+      │  └─ Publish ProductCreatedEvent
+      │     ├─ Handle SendWelcomeEmail
+      │     └─ Handle UpdateSearchIndex
+      └─ PostHandle AuditCreateProduct
+```
+
+| Span | Attributes |
+|------|------------|
+| `Send {Command or Query}` | `arcanic.mediator.message.kind` (`Command` / `Query`), `arcanic.mediator.message.type` |
+| `Publish {Event}` | `arcanic.mediator.message.kind` (`Event`), `arcanic.mediator.message.type` |
+| `Behavior {PipelineBehavior}` — one per behavior, wrapping the rest of the pipeline | `arcanic.mediator.behavior.type`, `arcanic.mediator.message.type` |
+| `PreHandle {PreHandler}` / `PostHandle {PostHandler}` | `arcanic.mediator.handler.type`, `arcanic.mediator.message.type` |
+| `Handle {Handler}` — one per handler for events | `arcanic.mediator.handler.type`, `arcanic.mediator.message.type` |
+
+Behaviors nest in the order they run, so you see exactly where the time goes. When something throws, the failing step and every span the exception passes through get an `Error` status, an `error.type` attribute and the exception.
+
+📊 The metric `arcanic.mediator.dispatch.duration` (histogram, seconds) records every dispatch, with `arcanic.mediator.message.kind`, `arcanic.mediator.message.type` and, on failure, `error.type`. Its count is the number of dispatches.
+
+> 💡 `AddTelemetry(o => o.EnableMetrics = false)` keeps tracing only (or `EnableTracing = false` for metrics only). Not using `Arcanic.Mediator.OpenTelemetry`? Subscribe directly with `AddSource("Arcanic.Mediator")` and `AddMeter("Arcanic.Mediator")`.
+>
+> ⚡ With no listener attached, dispatching costs exactly what it did before: no span, no allocation.
+
 ## 🧪 Testing
 
 `SendAsync` and `PublishAsync` are regular interface members of `IMediator` and `IPublisher`, so you can mock them directly with your favorite library.
@@ -246,6 +301,7 @@ publisher.Verify(p => p.PublishAsync(
 | `Arcanic.Mediator.Command` | ✍️ Commands (writes) |
 | `Arcanic.Mediator.Query` | 🔍 Queries (reads) |
 | `Arcanic.Mediator.Event` | 📣 Events (notifications) |
+| `Arcanic.Mediator.OpenTelemetry` | 🔭 Tracing and metrics — `AddTelemetry()` |
 | `Arcanic.Mediator` | ⚙️ Core registration — pulled in automatically |
 | `*.Abstractions` | 🪶 Interfaces only — reference these from your domain/application layers |
 
@@ -255,6 +311,13 @@ See [samples/CleanArchitecture](https://github.com/arcanic-kit/mediator/tree/mai
 
 ```bash
 cd samples/CleanArchitecture/CleanArchitecture.WebApi
+dotnet run
+```
+
+🔭 To see the traces and metrics, start it through [Aspire](https://aspire.dev) instead. The app host launches the API and opens the Aspire dashboard:
+
+```bash
+cd samples/CleanArchitecture/CleanArchitecture.AppHost
 dotnet run
 ```
 

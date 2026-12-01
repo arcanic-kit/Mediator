@@ -1,5 +1,6 @@
 using Arcanic.Mediator.Abstractions.Handler.Post;
 using Arcanic.Mediator.Abstractions.Pipeline;
+using Arcanic.Mediator.Diagnostics;
 
 namespace Arcanic.Mediator.Pipeline;
 
@@ -10,7 +11,7 @@ namespace Arcanic.Mediator.Pipeline;
 /// <typeparam name="TMessage">The message type.</typeparam>
 /// <typeparam name="TResponse">The response type.</typeparam>
 /// <typeparam name="TPostHandler">The module post-handler interface.</typeparam>
-public abstract class PostHandlerPipelineBehaviorBase<TMessage, TResponse, TPostHandler>
+public abstract class PostHandlerPipelineBehaviorBase<TMessage, TResponse, TPostHandler> : IUntracedPipelineBehavior
     where TMessage : notnull
     where TPostHandler : IAsyncMessagePostHandler<TMessage>
 {
@@ -36,9 +37,19 @@ public abstract class PostHandlerPipelineBehaviorBase<TMessage, TResponse, TPost
 
         foreach (var postHandler in _postHandlers)
         {
-            await postHandler.HandleAsync(message, cancellationToken).ConfigureAwait(false);
+            await (MediatorTelemetry.IsTracingEnabled
+                ? TracePostHandlerAsync(postHandler, message, cancellationToken)
+                : postHandler.HandleAsync(message, cancellationToken)).ConfigureAwait(false);
         }
 
         return response;
     }
+
+    /// <summary>
+    /// Runs <paramref name="postHandler"/> inside a <c>PostHandle {Name}</c> span. A separate method so its closure is
+    /// only allocated when tracing.
+    /// </summary>
+    private static Task TracePostHandlerAsync(TPostHandler postHandler, TMessage message, CancellationToken cancellationToken) =>
+        MediatorTelemetry.TraceStepAsync<TMessage>(PipelineStep.PostHandler, postHandler.GetType(),
+            () => postHandler.HandleAsync(message, cancellationToken));
 }

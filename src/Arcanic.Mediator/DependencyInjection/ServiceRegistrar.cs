@@ -44,6 +44,12 @@ public class ServiceRegistrar : IServiceRegistrar
     public ArcanicMediatorConfiguration Configuration => _configuration;
 
     /// <summary>
+    /// Gets the service collection this registrar registers into. Add-on packages use it to register services
+    /// outside the mediator's own handler conventions, for example telemetry configuration.
+    /// </summary>
+    public IServiceCollection Services => _services;
+
+    /// <summary>
     /// Registers a service type with its implementation type using the configured handler lifetime.
     /// </summary>
     /// <param name="serviceType">The type of service to register.</param>

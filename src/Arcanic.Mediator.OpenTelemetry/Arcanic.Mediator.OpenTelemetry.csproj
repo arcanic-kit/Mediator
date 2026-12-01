@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<!-- Package Information -->
+		<PackageId>Arcanic.Mediator.OpenTelemetry</PackageId>
+		<Description>OpenTelemetry integration for Arcanic.Mediator: call AddTelemetry() on the mediator builder to export a span for every command, query and event (plus one per event handler) and a dispatch duration metric.</Description>
+		<PackageTags>mediator;cqrs;opentelemetry;tracing;metrics;observability;dotnet</PackageTags>
+	</PropertyGroup>
+
+	<!-- Only the OpenTelemetry API and its DI hooks: the application chooses the SDK setup and exporters. -->
+	<ItemGroup>
+		<PackageReference Include="OpenTelemetry.Api.ProviderBuilderExtensions" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Arcanic.Mediator\Arcanic.Mediator.csproj" />
+	</ItemGroup>
+
+</Project>

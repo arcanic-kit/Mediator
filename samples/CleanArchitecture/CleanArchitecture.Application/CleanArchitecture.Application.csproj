@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\Arcanic.Mediator.Command\Arcanic.Mediator.Command.csproj" />
     <ProjectReference Include="..\..\..\src\Arcanic.Mediator.Query\Arcanic.Mediator.Query.csproj" />
+    <ProjectReference Include="..\..\..\src\Arcanic.Mediator.OpenTelemetry\Arcanic.Mediator.OpenTelemetry.csproj" />
     <ProjectReference Include="..\CleanArchitecture.Domain\CleanArchitecture.Domain.csproj" />
   </ItemGroup>
 
