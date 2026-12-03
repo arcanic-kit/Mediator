@@ -5,6 +5,8 @@
     <PackageId>Arcanic.Mediator.Query</PackageId>
     <Description>Query handling implementation for Arcanic.Mediator providing CQRS query processing capabilities with dependency injection support.</Description>
     <PackageTags>mediator;cqrs;query;implementation;dependency-injection;dotnet</PackageTags>
+    <!-- Uses internals of Arcanic.Mediator, so the package depends on exactly the same versions (src/Directory.Build.targets). -->
+    <ExactProjectReferenceVersions>true</ExactProjectReferenceVersions>
   </PropertyGroup>
 
   <ItemGroup>

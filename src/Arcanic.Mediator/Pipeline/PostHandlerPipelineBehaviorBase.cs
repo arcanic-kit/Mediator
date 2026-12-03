@@ -51,5 +51,5 @@ public abstract class PostHandlerPipelineBehaviorBase<TMessage, TResponse, TPost
     /// </summary>
     private static Task TracePostHandlerAsync(TPostHandler postHandler, TMessage message, CancellationToken cancellationToken) =>
         MediatorTelemetry.TraceStepAsync<TMessage>(PipelineStep.PostHandler, postHandler.GetType(),
-            () => postHandler.HandleAsync(message, cancellationToken));
+            () => postHandler.HandleAsync(message, cancellationToken), cancellationToken);
 }

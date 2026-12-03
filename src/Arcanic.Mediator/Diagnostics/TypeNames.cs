@@ -3,6 +3,7 @@ namespace Arcanic.Mediator.Diagnostics;
 /// <summary>
 /// Type names as they appear in span names and attributes, the same for messages, handlers and behaviors.
 /// </summary>
+/// <remarks>A copy of Arcanic.Endpoints' <c>TypeNames</c>: keep both in sync (see <see cref="MediatorTelemetry"/>).</remarks>
 internal static class TypeNames
 {
     /// <summary>

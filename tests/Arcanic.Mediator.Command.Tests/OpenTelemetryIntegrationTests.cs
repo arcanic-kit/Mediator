@@ -102,6 +102,28 @@ public class OpenTelemetryIntegrationTests
     }
 
     [Fact]
+    public async Task AddTelemetry_WithExceptionMessagesDisabled_KeepsInnerExceptionsInTheStackTrace()
+    {
+        using var app = TestApp.Create(mediator => mediator.AddTelemetry(options => options.RecordExceptionMessages = false));
+
+        var act = () => app.SendInRootAsync(new WrappedErrorCommand
+        {
+            ErrorMessage = "secret user input",
+            InnerErrorMessage = "inner secret input"
+        });
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        var handler = app.ExportedSpans.Should().ContainSingle(span => span.DisplayName == "Handle WrappedErrorCommandHandler").Subject;
+        var exceptionEvent = handler.Events.Should().ContainSingle(e => e.Name == "exception").Subject;
+        var stackTrace = exceptionEvent.Tags.Should().ContainSingle(tag => tag.Key == "exception.stacktrace")
+            .Which.Value.Should().BeOfType<string>().Subject;
+
+        stackTrace.Should().StartWith($"{typeof(InvalidOperationException).FullName} ---> {typeof(FormatException).FullName}");
+        stackTrace.Should().Contain(nameof(WrappedErrorCommandHandler.Parse));
+        stackTrace.Should().NotContain("secret user input").And.NotContain("inner secret input");
+    }
+
+    [Fact]
     public void AddTelemetry_WithCustomServiceRegistrar_ThrowsWithGuidance()
     {
         var builder = new CustomRegistrarBuilder(new CustomRegistrar());

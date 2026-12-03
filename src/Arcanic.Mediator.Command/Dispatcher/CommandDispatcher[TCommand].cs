@@ -81,5 +81,5 @@ public class CommandDispatcher<TCommand> : CommandDispatcherBase
     private static Task TraceHandlerAsync(ICommandHandler<TCommand> handler, TCommand command,
         CancellationToken cancellationToken) =>
         MediatorTelemetry.TraceStepAsync<TCommand>(PipelineStep.Handler, handler.GetType(),
-            () => handler.HandleAsync(command, cancellationToken));
+            () => handler.HandleAsync(command, cancellationToken), cancellationToken);
 }

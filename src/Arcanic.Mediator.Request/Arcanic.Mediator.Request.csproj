@@ -5,6 +5,8 @@
         <PackageId>Arcanic.Mediator.Request</PackageId>
         <Description>Request handling implementation for Arcanic.Mediator: the default IMediator and request pipeline behavior registration shared by commands and queries.</Description>
         <PackageTags>mediator;cqrs;request;implementation;dependency-injection;dotnet</PackageTags>
+        <!-- Uses internals of Arcanic.Mediator, so the package depends on exactly the same versions (src/Directory.Build.targets). -->
+        <ExactProjectReferenceVersions>true</ExactProjectReferenceVersions>
     </PropertyGroup>
 
     <ItemGroup>

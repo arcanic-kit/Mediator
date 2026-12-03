@@ -1,0 +1,19 @@
+<Project>
+
+  <!-- Packages that use internals of Arcanic.Mediator (InternalsVisibleTo in Arcanic.Mediator.csproj) set
+       ExactProjectReferenceVersions to true: their package then depends on exactly the version of the packages it
+       references ([11.1.1], not >= 11.1.1). An internal member can change in any release, so a newer core with an
+       older add-on could otherwise fail at runtime with MissingMethodException. -->
+  <Target Name="UseExactProjectReferenceVersions"
+          AfterTargets="_GetProjectReferenceVersions"
+          Condition="'$(ExactProjectReferenceVersions)' == 'true'">
+    <ItemGroup>
+      <_ExactProjectReferencesWithVersions Include="@(_ProjectReferencesWithVersions)">
+        <ProjectVersion>[%(_ProjectReferencesWithVersions.ProjectVersion)]</ProjectVersion>
+      </_ExactProjectReferencesWithVersions>
+      <_ProjectReferencesWithVersions Remove="@(_ProjectReferencesWithVersions)" />
+      <_ProjectReferencesWithVersions Include="@(_ExactProjectReferencesWithVersions)" />
+    </ItemGroup>
+  </Target>
+
+</Project>
