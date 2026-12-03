@@ -19,6 +19,7 @@
 
 	<!-- Shared registration and pipeline helpers stay internal to the Arcanic.Mediator package family. -->
 	<ItemGroup>
+		<!-- Each of these packages sets ExactProjectReferenceVersions (src/Directory.Build.targets), so it ships in lockstep with this one. -->
 		<InternalsVisibleTo Include="Arcanic.Mediator.Request" />
 		<InternalsVisibleTo Include="Arcanic.Mediator.Command" />
 		<InternalsVisibleTo Include="Arcanic.Mediator.Query" />

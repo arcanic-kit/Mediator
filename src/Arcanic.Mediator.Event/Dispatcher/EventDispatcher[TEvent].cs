@@ -73,5 +73,5 @@ public class EventDispatcher<TEvent> : EventDispatcherBase
     private static Task HandleWithSpanAsync(IEventHandler<TEvent> handler, TEvent @event,
         CancellationToken cancellationToken) =>
         MediatorTelemetry.TraceStepAsync<TEvent>(PipelineStep.Handler, handler.GetType(),
-            () => handler.HandleAsync(@event, cancellationToken));
+            () => handler.HandleAsync(@event, cancellationToken), cancellationToken);
 }

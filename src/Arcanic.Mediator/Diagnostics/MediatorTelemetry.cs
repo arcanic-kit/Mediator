@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Runtime.CompilerServices;
+using System.Text;
 
 namespace Arcanic.Mediator.Diagnostics;
 
@@ -97,8 +98,12 @@ internal static class MediatorTelemetry
     /// Callers only reach this when <see cref="IsTracingEnabled"/> is <c>true</c>, from a separate method, so the
     /// closure for <paramref name="step"/> is never allocated on the untraced path.
     /// </remarks>
+    /// <param name="stepKind">The kind of step, which names the span.</param>
+    /// <param name="componentType">The behavior or handler class.</param>
+    /// <param name="step">The step.</param>
+    /// <param name="cancellationToken">The token the step runs with. A cancellation through it is not an error.</param>
     internal static async Task<TResult> TraceStepAsync<TMessage, TResult>(PipelineStep stepKind, Type componentType,
-        Func<Task<TResult>> step)
+        Func<Task<TResult>> step, CancellationToken cancellationToken)
     {
         using var activity = StartStep<TMessage>(stepKind, componentType);
 
@@ -106,15 +111,16 @@ internal static class MediatorTelemetry
         {
             return await step().ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!IsCancellation(ex, cancellationToken))
         {
             RecordException(activity, ex);
             throw;
         }
     }
 
-    /// <inheritdoc cref="TraceStepAsync{TMessage, TResult}"/>
-    internal static async Task TraceStepAsync<TMessage>(PipelineStep stepKind, Type componentType, Func<Task> step)
+    /// <inheritdoc cref="TraceStepAsync{TMessage, TResult}(PipelineStep, Type, Func{Task{TResult}}, CancellationToken)"/>
+    internal static async Task TraceStepAsync<TMessage>(PipelineStep stepKind, Type componentType, Func<Task> step,
+        CancellationToken cancellationToken)
     {
         using var activity = StartStep<TMessage>(stepKind, componentType);
 
@@ -122,12 +128,32 @@ internal static class MediatorTelemetry
         {
             await step().ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!IsCancellation(ex, cancellationToken))
         {
             RecordException(activity, ex);
             throw;
         }
     }
+
+    // The overloads without a token are what the 11.1.0 command, query and event packages call. Those packages accept
+    // a newer Arcanic.Mediator, so these must stay: removing them would fail with MissingMethodException at runtime.
+
+    /// <inheritdoc cref="TraceStepAsync{TMessage, TResult}(PipelineStep, Type, Func{Task{TResult}}, CancellationToken)"/>
+    internal static Task<TResult> TraceStepAsync<TMessage, TResult>(PipelineStep stepKind, Type componentType,
+        Func<Task<TResult>> step) =>
+        TraceStepAsync<TMessage, TResult>(stepKind, componentType, step, CancellationToken.None);
+
+    /// <inheritdoc cref="TraceStepAsync{TMessage, TResult}(PipelineStep, Type, Func{Task{TResult}}, CancellationToken)"/>
+    internal static Task TraceStepAsync<TMessage>(PipelineStep stepKind, Type componentType, Func<Task> step) =>
+        TraceStepAsync<TMessage>(stepKind, componentType, step, CancellationToken.None);
+
+    /// <summary>
+    /// <c>true</c> when <paramref name="exception"/> is the cancellation the caller asked for through
+    /// <paramref name="cancellationToken"/>, which telemetry doesn't count as an error. A cancellation the token
+    /// didn't request, such as an HTTP client's timeout inside a handler, still is one.
+    /// </summary>
+    internal static bool IsCancellation(Exception exception, CancellationToken cancellationToken) =>
+        exception is OperationCanceledException && cancellationToken.IsCancellationRequested;
 
     /// <summary>
     /// Starts the span of one pipeline step, for example <c>Handle CreateProductCommandHandler</c>, or returns
@@ -190,12 +216,49 @@ internal static class MediatorTelemetry
         }
         else
         {
-            // The standard exception event without exception.message. StackTrace, unlike ToString(), has no message.
+            // The standard exception event without exception.message.
             activity.AddEvent(new ActivityEvent("exception", tags: new ActivityTagsCollection
             {
                 { "exception.type", exception.GetType().FullName },
-                { "exception.stacktrace", exception.StackTrace }
+                { "exception.stacktrace", DescribeWithoutMessages(exception) }
             }));
+        }
+    }
+
+    /// <summary>
+    /// The exception as <see cref="Exception.ToString"/> writes it, inner exceptions and stack traces included, but
+    /// without any message.
+    /// </summary>
+    internal static string DescribeWithoutMessages(Exception exception)
+    {
+        var builder = new StringBuilder();
+        Append(builder, exception);
+        return builder.ToString();
+
+        static void Append(StringBuilder builder, Exception exception)
+        {
+            builder.Append(exception.GetType().FullName);
+
+            if (exception is AggregateException aggregate)
+            {
+                for (var i = 0; i < aggregate.InnerExceptions.Count; i++)
+                {
+                    builder.Append(" ---> (Inner Exception #").Append(i).Append(") ");
+                    Append(builder, aggregate.InnerExceptions[i]);
+                    builder.AppendLine().Append("   --- End of inner exception stack trace ---");
+                }
+            }
+            else if (exception.InnerException is { } inner)
+            {
+                builder.Append(" ---> ");
+                Append(builder, inner);
+                builder.AppendLine().Append("   --- End of inner exception stack trace ---");
+            }
+
+            if (exception.StackTrace is { } stackTrace)
+            {
+                builder.AppendLine().Append(stackTrace);
+            }
         }
     }
 

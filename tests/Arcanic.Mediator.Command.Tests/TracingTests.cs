@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Reflection;
+using Arcanic.Mediator.Command.Tests.Data.Commands.Cancellable;
 using Arcanic.Mediator.Command.Tests.Data.Commands.Error;
 using Arcanic.Mediator.Command.Tests.Data.Commands.Simple;
+using Arcanic.Mediator.Command.Tests.Data.Commands.Timeout;
 using Arcanic.Mediator.Command.Tests.Data.Commands.VoidCommand;
 using Arcanic.Mediator.Abstractions;
 using Arcanic.Mediator.Command.Tests.Data.Pipelines;
@@ -179,6 +181,44 @@ public class TracingTests
         await act.Should().ThrowAsync<InvalidOperationException>();
         telemetry.Measurements.Should().ContainSingle()
             .Which.Tags["error.type"].Should().Be(typeof(InvalidOperationException).FullName);
+    }
+
+    [Fact]
+    public async Task SendAsync_WhenCallerCancels_DoesNotRecordAnError()
+    {
+        var mediator = BuildMediator(mediator => mediator
+            .AddPipelineBehavior(typeof(ExamplePipelineBehavior<,>)));
+        using var telemetry = new TelemetryCollector();
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+
+        var act = () => mediator.SendAsync(new CancellableCommand { DelayMilliseconds = 10_000 }, cancellation.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        foreach (var name in new[] { "Handle CancellableCommandHandler", "Behavior ExamplePipelineBehavior", "Send CancellableCommand" })
+        {
+            var span = telemetry.Span(name);
+            span.Status.Should().Be(ActivityStatusCode.Unset, name);
+            span.GetTagItem("error.type").Should().BeNull(name);
+            span.Events.Should().NotContain(e => e.Name == "exception", name);
+        }
+
+        telemetry.Measurements.Should().ContainSingle()
+            .Which.Tags.Should().NotContainKey("error.type");
+    }
+
+    [Fact]
+    public async Task SendAsync_WhenHandlerCancelsWithoutTheCallersToken_RecordsAnError()
+    {
+        var mediator = BuildMediator();
+        using var telemetry = new TelemetryCollector();
+
+        var act = () => mediator.SendAsync(new TimeoutCommand());
+
+        await act.Should().ThrowAsync<TaskCanceledException>();
+        telemetry.Span("Handle TimeoutCommandHandler").Status.Should().Be(ActivityStatusCode.Error);
+        telemetry.Span("Send TimeoutCommand").GetTagItem("error.type").Should().Be(typeof(TaskCanceledException).FullName);
+        telemetry.Measurements.Should().ContainSingle()
+            .Which.Tags["error.type"].Should().Be(typeof(TaskCanceledException).FullName);
     }
 
     private static IMediator BuildMediator(Action<IArcanicMediatorBuilder>? configure = null)

@@ -5,6 +5,8 @@
     <PackageId>Arcanic.Mediator.Event</PackageId>
     <Description>Event handling implementation for Arcanic.Mediator providing event-driven architecture capabilities with support for multiple event handlers and dependency injection.</Description>
     <PackageTags>mediator;event;implementation;event-driven;dependency-injection;dotnet</PackageTags>
+    <!-- Uses internals of Arcanic.Mediator, so the package depends on exactly the same versions (src/Directory.Build.targets). -->
+    <ExactProjectReferenceVersions>true</ExactProjectReferenceVersions>
   </PropertyGroup>
 
   <ItemGroup>

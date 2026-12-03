@@ -69,6 +69,6 @@ public class QueryDispatcher<TQuery, TResponse> : QueryDispatcherBase
     private static Task<TResponse> TraceHandlerAsync(IQueryHandler<TQuery, TResponse> handler, TQuery query,
         CancellationToken cancellationToken) =>
         MediatorTelemetry.TraceStepAsync<TQuery, TResponse>(PipelineStep.Handler, handler.GetType(),
-            () => handler.HandleAsync(query, cancellationToken));
+            () => handler.HandleAsync(query, cancellationToken), cancellationToken);
 
 }

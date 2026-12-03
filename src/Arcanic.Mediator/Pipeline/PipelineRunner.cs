@@ -120,8 +120,9 @@ internal static class PipelineRunner
 
             return await next(cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!MediatorTelemetry.IsCancellation(ex, cancellationToken))
         {
+            // A cancellation the caller asked for isn't an error: no error status, and no error.type on the duration.
             exception = ex;
             MediatorTelemetry.RecordException(activity, ex);
             throw;
@@ -170,6 +171,10 @@ internal static class PipelineRunner
         PipelineDelegate<TResponse> inner,
         CancellationToken cancellationToken)
         where TMessage : IMessage =>
-        t => MediatorTelemetry.TraceStepAsync<TMessage, TResponse>(PipelineStep.Behavior, behavior.GetType(),
-            () => behavior.HandleAsync(message, inner, t == default ? cancellationToken : t));
+        t =>
+        {
+            var token = t == default ? cancellationToken : t;
+            return MediatorTelemetry.TraceStepAsync<TMessage, TResponse>(PipelineStep.Behavior, behavior.GetType(),
+                () => behavior.HandleAsync(message, inner, token), token);
+        };
 }
