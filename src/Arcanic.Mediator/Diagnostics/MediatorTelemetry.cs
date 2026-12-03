@@ -10,8 +10,16 @@ namespace Arcanic.Mediator.Diagnostics;
 /// The activity source and meter shared by the command, query and event modules.
 /// </summary>
 /// <remarks>
+/// <para>
 /// Both are static: dispatchers are cached process-wide and are not resolved from the container. Every method is
 /// cheap when nobody listens, and callers check <see cref="IsEnabled"/> before doing any instrumentation work.
+/// </para>
+/// <para>
+/// Kept in sync with <c>EndpointTelemetry</c> in Arcanic.Endpoints (github.com/arcanic-kit/Endpoints): the two
+/// libraries share no package, so <see cref="RecordException"/>, <see cref="DescribeWithoutMessages"/>, the
+/// cancellation rule (<see cref="IsCancellation"/>, <c>IsRequestAborted</c> there) and <c>TypeNames</c> are copies.
+/// A fix to one belongs in the other, so that traces of both libraries read the same.
+/// </para>
 /// </remarks>
 internal static class MediatorTelemetry
 {
