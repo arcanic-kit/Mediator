@@ -13,6 +13,8 @@
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.AppHost" />
     <PackageReference Include="Aspire.Hosting.Dotnet" />
+    <!-- Lifts Aspire's YamlDotNet past its vulnerability (see Directory.Packages.props) -->
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
 </Project>
